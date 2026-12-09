@@ -60,12 +60,9 @@ public class ManagerDashboard extends JFrame {
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLayout(new BorderLayout());
 
-        JPanel top = new JPanel(new BorderLayout());
-        top.setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 10));
-        top.add(new JLabel("Manager: " + manager.getName()), BorderLayout.WEST);
-        JButton btnLogout = new JButton("Logout");
-        top.add(btnLogout, BorderLayout.EAST);
-        add(top, BorderLayout.NORTH);
+        JButton btnLogout = Theme.glassButton("Logout");
+        add(Theme.header("Manager: " + manager.getName(), "Movies, shows, staff and sales reports",
+                new java.awt.Color(0xC2410C), Theme.PINK, btnLogout), BorderLayout.NORTH);
         btnLogout.addActionListener(e -> { new LoginFrame().setVisible(true); dispose(); });
 
         JTabbedPane tabs = new JTabbedPane();
@@ -89,6 +86,7 @@ public class ManagerDashboard extends JFrame {
             public boolean isCellEditable(int row, int col) { return false; }
         };
         t.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        Theme.styleTable(t);
         return t;
     }
 
@@ -143,7 +141,10 @@ public class ManagerDashboard extends JFrame {
 
         MoviesTab() {
             super(new BorderLayout(8, 8));
+            setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
             add(new JScrollPane(table), BorderLayout.CENTER);
+            int[] widths = {36, 130, 90, 50, 45, 75, 150};   // wide enough that titles and status words fit
+            for (int i = 0; i < widths.length; i++) table.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
 
             txtDescription.setLineWrap(true);
             JPanel right = new JPanel(new BorderLayout());
@@ -152,9 +153,9 @@ public class ManagerDashboard extends JFrame {
                     "", chk18, "Status", cmbStatus, "Trailer URL", txtTrailer,
                     "Description", new JScrollPane(txtDescription)), BorderLayout.NORTH);
             JPanel buttons = new JPanel(new FlowLayout());
-            JButton btnAdd = new JButton("Add new");
-            JButton btnUpdate = new JButton("Update selected");
-            JButton btnClear = new JButton("Clear");
+            JButton btnAdd = Theme.button("Add new", Theme.GREEN);
+            JButton btnUpdate = Theme.button("Update selected", Theme.ORANGE);
+            JButton btnClear = Theme.button("Clear", Theme.SLATE);
             buttons.add(btnAdd);
             buttons.add(btnUpdate);
             buttons.add(btnClear);
@@ -244,10 +245,11 @@ public class ManagerDashboard extends JFrame {
 
         ShowtimesTab() {
             super(new BorderLayout(8, 8));
+            setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
             JPanel north = new JPanel(new FlowLayout(FlowLayout.LEFT));
             north.add(new JLabel("Date (YYYY-MM-DD):"));
             north.add(txtDate);
-            JButton btnLoad = new JButton("Show");
+            JButton btnLoad = Theme.button("Show", Theme.BLUE);
             north.add(btnLoad);
             add(north, BorderLayout.NORTH);
             add(new JScrollPane(table), BorderLayout.CENTER);
@@ -258,7 +260,7 @@ public class ManagerDashboard extends JFrame {
             south.add(cmbMovie);
             south.add(new JLabel("Start (HH:MM):"));
             south.add(txtTime);
-            JButton btnAdd = new JButton("Add show");
+            JButton btnAdd = Theme.button("Add show", Theme.GREEN);
             south.add(btnAdd);
             add(south, BorderLayout.SOUTH);
 
@@ -322,20 +324,21 @@ public class ManagerDashboard extends JFrame {
 
         StaffTab() {
             super(new BorderLayout(8, 8));
+            setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
             add(new JScrollPane(table), BorderLayout.CENTER);
 
             JPanel right = new JPanel(new BorderLayout());
             right.setBorder(BorderFactory.createTitledBorder("Add staff member"));
             right.add(form("Name", txtName, "Email", txtEmail, "Password (8+)", txtPassword, "Role", cmbRole),
                     BorderLayout.NORTH);
-            JButton btnAdd = new JButton("Add");
+            JButton btnAdd = Theme.button("Add", Theme.GREEN);
             JPanel addRow = new JPanel(new FlowLayout());
             addRow.add(btnAdd);
             right.add(addRow, BorderLayout.CENTER);
             add(right, BorderLayout.EAST);
 
             JPanel south = new JPanel(new FlowLayout(FlowLayout.LEFT));
-            JButton btnToggle = new JButton("Activate / deactivate selected");
+            JButton btnToggle = Theme.button("Activate / deactivate selected", Theme.PINK);
             south.add(btnToggle);
             add(south, BorderLayout.SOUTH);
 
@@ -407,7 +410,7 @@ public class ManagerDashboard extends JFrame {
         } catch (SQLException ex) {
             showError(ex);
         }
-        JButton btnSave = new JButton("Save");
+        JButton btnSave = Theme.button("Save", Theme.GREEN);
         panel.add(new JLabel("Half ticket price = this % of the Full price:"));
         panel.add(txtHalf);
         panel.add(btnSave);
@@ -426,12 +429,13 @@ public class ManagerDashboard extends JFrame {
 
     private JPanel buildReportsTab() {
         JPanel panel = new JPanel(new BorderLayout(8, 8));
+        panel.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
 
         // Daily sales (left)
         JPanel daily = new JPanel(new BorderLayout(5, 5));
         daily.setBorder(BorderFactory.createTitledBorder("Daily sales"));
         JTextField txtDay = new JTextField(LocalDate.now().toString(), 10);
-        JButton btnDay = new JButton("Show");
+        JButton btnDay = Theme.button("Show", Theme.TEAL);
         JPanel dayRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
         dayRow.add(new JLabel("Date:"));
         dayRow.add(txtDay);
@@ -448,7 +452,7 @@ public class ManagerDashboard extends JFrame {
         perMovie.setBorder(BorderFactory.createTitledBorder("Sales per movie (by show date)"));
         JTextField txtFrom = new JTextField(LocalDate.now().withDayOfMonth(1).toString(), 10);
         JTextField txtTo = new JTextField(LocalDate.now().plusMonths(2).toString(), 10);
-        JButton btnRange = new JButton("Show");
+        JButton btnRange = Theme.button("Show", Theme.BLUE);
         JPanel rangeRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
         rangeRow.add(new JLabel("From:"));
         rangeRow.add(txtFrom);

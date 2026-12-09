@@ -52,18 +52,19 @@ public class CustomerDashboard extends JFrame {
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLayout(new BorderLayout(10, 10));
 
-        // TOP: welcome + logout
-        JPanel top = new JPanel(new BorderLayout());
-        top.setBorder(BorderFactory.createEmptyBorder(10, 10, 0, 10));
-        top.add(new JLabel("Welcome, " + customer.getName()), BorderLayout.WEST);
-        JButton btnLogout = new JButton("Logout");
-        top.add(btnLogout, BorderLayout.EAST);
-        add(top, BorderLayout.NORTH);
+        // TOP: colourful banner with welcome + logout
+        JButton btnLogout = Theme.glassButton("Logout");
+        add(Theme.header("Welcome, " + customer.getName(), "Choose a movie, a show and your seats",
+                new java.awt.Color(0x4C1D95), Theme.PINK, btnLogout), BorderLayout.NORTH);
 
         // LEFT: movies, details, showtimes
         lstMovies.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        lstMovies.setCellRenderer(new MovieCell());
+        lstMovies.setFixedCellHeight(58);
         JPanel left = new JPanel(new BorderLayout(5, 5));
-        left.setBorder(BorderFactory.createTitledBorder("Now showing"));
+        left.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createEmptyBorder(10, 10, 10, 0),
+                BorderFactory.createTitledBorder("Now showing")));
         left.add(new JScrollPane(lstMovies), BorderLayout.CENTER);
         JPanel leftBottom = new JPanel(new GridLayout(0, 1, 4, 4));
         leftBottom.add(lblDetails);
@@ -76,7 +77,11 @@ public class CustomerDashboard extends JFrame {
         add(seatMap, BorderLayout.CENTER);
 
         // BOTTOM: selection + continue
-        JPanel bottom = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        JPanel bottom = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 10));
+        bottom.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.LINE));
+        lblSelected.setFont(lblSelected.getFont().deriveFont(java.awt.Font.BOLD));
+        lblSelected.setForeground(Theme.VIOLET);
+        btnContinue.setBackground(Theme.GREEN);
         bottom.add(lblSelected);
         bottom.add(btnContinue);
         add(bottom, BorderLayout.SOUTH);
@@ -105,9 +110,10 @@ public class CustomerDashboard extends JFrame {
     private void movieChosen() {
         Movie m = lstMovies.getSelectedValue();
         if (m == null) return;
-        lblDetails.setText("<html>" + m.getGenre() + " | " + m.getFormattedDuration()
-                + (m.is18Plus() ? " | <b>18+</b>" : "") + "<br>Full ticket: Rs. "
-                + String.format("%.2f", m.getBasePrice()) + "</html>");
+        lblDetails.setText("<html><span style='color:#7C3AED'><b>" + m.getGenre() + "</b></span> | "
+                + m.getFormattedDuration()
+                + (m.is18Plus() ? " | <b style='color:#E11D48'>18+</b>" : "") + "<br>Full ticket: <b>Rs. "
+                + String.format("%.2f", m.getBasePrice()) + "</b></html>");
         try {
             List<Showtime> shows = new ShowtimeDAO().findUpcomingByMovie(m.getMovieId());
             cmbShowtimes.setModel(new DefaultComboBoxModel<>(shows.toArray(new Showtime[0])));
@@ -174,5 +180,37 @@ public class CustomerDashboard extends JFrame {
 
     private void showError(SQLException ex) {
         JOptionPane.showMessageDialog(this, "Database error: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+    }
+
+    /** One row of the movie list: coloured stripe, bold title, genre and duration underneath. */
+    private static final class MovieCell extends JPanel implements javax.swing.ListCellRenderer<Object> {
+        private final JLabel title = new JLabel();
+        private final JLabel sub = new JLabel();
+
+        MovieCell() {
+            super(new java.awt.GridLayout(2, 1));
+            title.setFont(title.getFont().deriveFont(java.awt.Font.BOLD, 15f));
+            sub.setForeground(Theme.SLATE);
+            add(title);
+            add(sub);
+        }
+
+        @Override
+        public java.awt.Component getListCellRendererComponent(JList<?> list, Object value, int index,
+                boolean selected, boolean focus) {
+            Movie m = (Movie) value;
+            java.awt.Color stripe = Theme.accent(index);
+            title.setText(m.getTitle());
+            title.setForeground(selected ? stripe : Theme.DEEP);
+            sub.setText("<html>" + m.getGenre() + " \u2022 " + m.getFormattedDuration()
+                    + (m.is18Plus() ? " \u2022 <b style='color:#E11D48'>18+</b>" : "") + "</html>");
+            setBackground(selected ? Theme.mix(stripe, java.awt.Color.WHITE, 0.85f) : java.awt.Color.WHITE);
+            setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.SOFT),
+                    BorderFactory.createCompoundBorder(
+                            BorderFactory.createMatteBorder(0, 6, 0, 0, stripe),
+                            BorderFactory.createEmptyBorder(6, 10, 6, 6))));
+            return this;
+        }
     }
 }

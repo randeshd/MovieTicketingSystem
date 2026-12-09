@@ -65,12 +65,9 @@ public class CashierDashboard extends JFrame {
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLayout(new BorderLayout());
 
-        JPanel top = new JPanel(new BorderLayout());
-        top.setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 10));
-        top.add(new JLabel("Cashier: " + cashier.getName()), BorderLayout.WEST);
-        JButton btnLogout = new JButton("Logout");
-        top.add(btnLogout, BorderLayout.EAST);
-        add(top, BorderLayout.NORTH);
+        JButton btnLogout = Theme.glassButton("Logout");
+        add(Theme.header("Cashier: " + cashier.getName(), "Sell tickets and print bookings",
+                new java.awt.Color(0x0F766E), Theme.BLUE, btnLogout), BorderLayout.NORTH);
 
         JTabbedPane tabs = new JTabbedPane();
         tabs.addTab("Sell tickets", buildSellTab());
@@ -88,11 +85,12 @@ public class CashierDashboard extends JFrame {
 
     private JPanel buildSellTab() {
         JPanel panel = new JPanel(new BorderLayout(8, 8));
+        panel.setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 10));
 
         JPanel north = new JPanel(new FlowLayout(FlowLayout.LEFT));
         north.add(new JLabel("Show:"));
         north.add(cmbShows);
-        JButton btnRefresh = new JButton("Refresh");
+        JButton btnRefresh = Theme.button("Refresh", Theme.BLUE);
         north.add(btnRefresh);
         panel.add(north, BorderLayout.NORTH);
 
@@ -107,7 +105,7 @@ public class CashierDashboard extends JFrame {
         south.add(rdoCard);
         south.add(new JLabel("Cash received (Rs.):"));
         south.add(txtReceived);
-        JButton btnSell = new JButton("Sell");
+        JButton btnSell = Theme.button("Sell", Theme.GREEN);
         south.add(btnSell);
         panel.add(south, BorderLayout.SOUTH);
 
@@ -199,10 +197,11 @@ public class CashierDashboard extends JFrame {
 
     private JPanel buildIssueTab() {
         JPanel panel = new JPanel(new BorderLayout(8, 8));
+        panel.setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 10));
         JPanel north = new JPanel(new FlowLayout(FlowLayout.LEFT));
         north.add(new JLabel("Booking reference:"));
         north.add(txtReference);
-        JButton btnFind = new JButton("Find");
+        JButton btnFind = Theme.button("Find", Theme.BLUE);
         north.add(btnFind);
         panel.add(north, BorderLayout.NORTH);
 
@@ -211,7 +210,7 @@ public class CashierDashboard extends JFrame {
         panel.add(new JScrollPane(txtBooking), BorderLayout.CENTER);
 
         JPanel south = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        JButton btnPrint = new JButton("Print tickets");
+        JButton btnPrint = Theme.button("Print tickets", Theme.ORANGE);
         south.add(btnPrint);
         panel.add(south, BorderLayout.SOUTH);
 

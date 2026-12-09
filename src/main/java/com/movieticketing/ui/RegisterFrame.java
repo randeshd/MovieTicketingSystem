@@ -21,7 +21,6 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JTextField;
-import javax.swing.SwingConstants;
 
 /** A new customer creates their own account, then goes back to the login screen. */
 public class RegisterFrame extends JFrame {
@@ -39,13 +38,11 @@ public class RegisterFrame extends JFrame {
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLayout(new BorderLayout());
 
-        JLabel title = new JLabel("Create your account", SwingConstants.CENTER);
-        title.setFont(title.getFont().deriveFont(Font.BOLD, 20f));
-        title.setBorder(BorderFactory.createEmptyBorder(16, 20, 6, 20));
-        add(title, BorderLayout.NORTH);
+        add(Theme.header("Create your account", "Join ABC Cinema in a minute", new java.awt.Color(0x4C1D95), Theme.PINK),
+                BorderLayout.NORTH);
 
         JPanel form = new JPanel(new GridBagLayout());
-        form.setBorder(BorderFactory.createEmptyBorder(6, 30, 6, 30));
+        form.setBorder(BorderFactory.createEmptyBorder(14, 30, 6, 30));
         GridBagConstraints c = new GridBagConstraints();
         c.insets = new Insets(5, 5, 5, 5);
         c.anchor = GridBagConstraints.WEST;
@@ -56,15 +53,18 @@ public class RegisterFrame extends JFrame {
         };
         for (int i = 0; i < rows.length; i++) {
             c.gridy = i;
-            c.gridx = 0; form.add(new JLabel((String) rows[i][0]), c);
+            c.gridx = 0;
+            JLabel lbl = new JLabel((String) rows[i][0]);
+            lbl.setFont(lbl.getFont().deriveFont(Font.BOLD, 13f));
+            form.add(lbl, c);
             c.gridx = 1; form.add((JComponent) rows[i][1], c);
         }
         add(form, BorderLayout.CENTER);
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
         buttons.setBorder(BorderFactory.createEmptyBorder(0, 20, 12, 20));
-        JButton btnBack = new JButton("Back to login");
-        JButton btnRegister = new JButton("Register");
+        JButton btnBack = Theme.button("Back to login", Theme.SLATE);
+        JButton btnRegister = Theme.button("Register", Theme.PINK);
         buttons.add(btnBack);
         buttons.add(btnRegister);
         add(buttons, BorderLayout.SOUTH);
