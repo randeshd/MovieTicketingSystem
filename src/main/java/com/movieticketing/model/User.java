@@ -27,6 +27,14 @@ public abstract class User {
 
     public abstract JFrame createDashboard();
 
+    /**
+     * The ONE email rule for the whole app: something@something.something, no spaces.
+     * STATIC: it belongs to the User class, not to one user, so call it as User.isValidEmail(text).
+     */
+    public static boolean isValidEmail(String email) {
+        return email != null && email.trim().matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+");
+    }
+
     public int getUserId() { return userId; }
     public void setUserId(int userId) { this.userId = userId; }
     public String getName() { return name; }

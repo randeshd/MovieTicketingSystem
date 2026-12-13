@@ -91,11 +91,18 @@ public class MovieDAO {
         ps.setString(8, m.getStatus().name());
     }
 
-    private void validate(Movie m) throws ValidationException {
+    private void validate(Movie m) throws ValidationException, SQLException {
         if (m.getTitle() == null || m.getTitle().isBlank()) throw new ValidationException("Title is required.");
+        m.setTitle(m.getTitle().trim().replaceAll("\\s+", " "));   // "  Test   Movie " is saved as "Test Movie"
         if (m.getGenre() == null || m.getGenre().isBlank()) throw new ValidationException("Genre is required.");
         if (m.getDurationMin() < 1 || m.getDurationMin() > 600) throw new ValidationException("Duration must be 1 to 600 minutes.");
         if (m.getBasePrice() <= 0) throw new ValidationException("Price must be more than 0.");
         if (m.getStatus() == null) throw new ValidationException("Choose a status.");
+        // Customers and cashiers only see the title, so two movies can't share one (archived ones count too).
+        for (Movie other : findAll()) {
+            if (other.getMovieId() != m.getMovieId() && other.getTitle().trim().replaceAll("\\s+", " ").equalsIgnoreCase(m.getTitle())) {
+                throw new ValidationException("A movie called \"" + other.getTitle() + "\" already exists.");
+            }
+        }
     }
 }

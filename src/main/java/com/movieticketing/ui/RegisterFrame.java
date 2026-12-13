@@ -3,6 +3,7 @@ package com.movieticketing.ui;
 import com.movieticketing.dao.UserDAO;
 import com.movieticketing.exception.ValidationException;
 import com.movieticketing.model.Customer;
+import com.movieticketing.model.User;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.Font;
@@ -89,7 +90,7 @@ public class RegisterFrame extends JFrame {
             if (name.isEmpty() || phone.isEmpty() || nic.isEmpty()) {
                 throw new ValidationException("Please fill in every field.");
             }
-            if (!email.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")) {
+            if (!User.isValidEmail(email)) {
                 throw new ValidationException("Please enter a valid email address.");
             }
             if (!phone.matches("\\+?\\d{9,14}")) {

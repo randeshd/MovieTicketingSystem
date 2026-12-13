@@ -371,7 +371,7 @@ public class ManagerDashboard extends JFrame {
         private void addStaff() {
             String name = txtName.getText().trim();
             String email = txtEmail.getText().trim();
-            if (name.isEmpty() || !email.contains("@")) {
+            if (name.isEmpty() || !User.isValidEmail(email)) {
                 JOptionPane.showMessageDialog(ManagerDashboard.this, "Enter a name and a valid email.");
                 return;
             }

@@ -10,6 +10,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Time;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -71,10 +72,14 @@ public class ShowtimeDAO {
 
     // ---- helpers ----
 
-    /** Opening hours (R07) and no clash with another show in the one hall (R08). */
+    /** Not in the past, opening hours (R07) and no clash with another show in the one hall (R08). */
     private void validate(Showtime s) throws ValidationException, SQLException {
         if (s.getMovie() == null || s.getShowDate() == null || s.getShowTime() == null) {
             throw new ValidationException("Choose a movie, date and time.");
+        }
+        // A show that has already started can never be booked, so don't let it be added.
+        if (LocalDateTime.of(s.getShowDate(), s.getShowTime()).isBefore(LocalDateTime.now())) {
+            throw new ValidationException("That date and time has already passed. Pick a time in the future.");
         }
         if (s.getShowTime().isBefore(FIRST_SHOW) || s.getShowTime().isAfter(LAST_SHOW)) {
             throw new ValidationException("Shows must start between 09:00 and 22:30.");
