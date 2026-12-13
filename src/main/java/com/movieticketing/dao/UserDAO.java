@@ -122,6 +122,21 @@ public class UserDAO {
         }
     }
 
+    /**
+     * Reads is_active again from the database (#13). Login only checks it once, so the
+     * dashboards call this before each action to notice a deactivation made later.
+     * A user row that no longer exists counts as not active.
+     */
+    public boolean isActive(int userId) throws SQLException {
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement("SELECT is_active FROM users WHERE user_id = ?")) {
+            ps.setInt(1, userId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && rs.getBoolean("is_active");
+            }
+        }
+    }
+
     /** Deactivate instead of delete, so old sales stay in the reports (R31). */
     public void setActive(int userId, boolean active) throws SQLException {
         try (Connection con = DatabaseConnection.getConnection();

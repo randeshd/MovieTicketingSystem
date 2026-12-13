@@ -117,6 +117,11 @@ public class ManagerDashboard extends JFrame {
         }
     }
 
+    /** Asks the database whether this manager is still active; logs out if not (#13). */
+    private boolean stillActive() {
+        return AccountCheck.stillActive(this, manager);
+    }
+
     private static LocalDate parseDate(String text) throws ValidationException {
         try {
             return LocalDate.parse(text.trim());
@@ -167,8 +172,8 @@ public class ManagerDashboard extends JFrame {
             add(right, BorderLayout.EAST);
 
             table.getSelectionModel().addListSelectionListener(e -> { if (!e.getValueIsAdjusting()) fillForm(); });
-            btnAdd.addActionListener(e -> save(true));
-            btnUpdate.addActionListener(e -> save(false));
+            btnAdd.addActionListener(e -> { if (stillActive()) save(true); });
+            btnUpdate.addActionListener(e -> { if (stillActive()) save(false); });
             btnClear.addActionListener(e -> { table.clearSelection(); clearForm(); });
             load();
         }
@@ -269,8 +274,8 @@ public class ManagerDashboard extends JFrame {
             south.add(btnAdd);
             add(south, BorderLayout.SOUTH);
 
-            btnLoad.addActionListener(e -> load());
-            btnAdd.addActionListener(e -> addShow());
+            btnLoad.addActionListener(e -> { if (stillActive()) load(); });
+            btnAdd.addActionListener(e -> { if (stillActive()) addShow(); });
             loadMovies();
             load();
         }
@@ -354,8 +359,8 @@ public class ManagerDashboard extends JFrame {
             south.add(btnToggle);
             add(south, BorderLayout.SOUTH);
 
-            btnAdd.addActionListener(e -> addStaff());
-            btnToggle.addActionListener(e -> toggle());
+            btnAdd.addActionListener(e -> { if (stillActive()) addStaff(); });
+            btnToggle.addActionListener(e -> { if (stillActive()) toggle(); });
             load();
         }
 
@@ -427,6 +432,7 @@ public class ManagerDashboard extends JFrame {
         panel.add(txtHalf);
         panel.add(btnSave);
         btnSave.addActionListener(e -> {
+            if (!stillActive()) return;
             try {
                 settingDAO.update(Setting.HALF_TICKET_PERCENT, txtHalf.getText(), manager.getManagerId());
                 JOptionPane.showMessageDialog(this, "Saved. New bookings use " + txtHalf.getText().trim() + "%.");
@@ -477,6 +483,7 @@ public class ManagerDashboard extends JFrame {
         panel.add(perMovie, BorderLayout.CENTER);
 
         btnDay.addActionListener(e -> {
+            if (!stillActive()) return;
             try {
                 txtDaily.setText(reportDAO.dailySales(parseDate(txtDay.getText())).print()); // Printable
             } catch (ValidationException | SQLException ex) {
@@ -484,10 +491,18 @@ public class ManagerDashboard extends JFrame {
             }
         });
         btnRange.addActionListener(e -> {
+            if (!stillActive()) return;
             try {
                 model.setRowCount(0);
-                for (String[] row : reportDAO.salesPerMovie(parseDate(txtFrom.getText()), parseDate(txtTo.getText()))) {
+                LocalDate from = parseDate(txtFrom.getText());
+                LocalDate to = parseDate(txtTo.getText());
+                List<String[]> rows = reportDAO.salesPerMovie(from, to); // refuses From after To (#14)
+                for (String[] row : rows) {
                     model.addRow(row);
+                }
+                if (rows.isEmpty()) {
+                    // an empty table alone looks broken, so say it (#14)
+                    JOptionPane.showMessageDialog(this, "No sales between " + from + " and " + to + ".");
                 }
             } catch (ValidationException | SQLException ex) {
                 showError(ex);

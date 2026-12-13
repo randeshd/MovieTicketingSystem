@@ -110,10 +110,10 @@ public class CashierDashboard extends JFrame {
         panel.add(south, BorderLayout.SOUTH);
 
         cmbShows.addActionListener(e -> loadSeats());
-        btnRefresh.addActionListener(e -> loadShows()); // new shows AND taken seats
+        btnRefresh.addActionListener(e -> { if (stillActive()) loadShows(); }); // new shows AND taken seats
         rdoCash.addActionListener(e -> txtReceived.setEnabled(true));
         rdoCard.addActionListener(e -> txtReceived.setEnabled(false));
-        btnSell.addActionListener(e -> sell());
+        btnSell.addActionListener(e -> { if (stillActive()) sell(); });
         return panel;
     }
 
@@ -240,9 +240,9 @@ public class CashierDashboard extends JFrame {
         south.add(btnPrint);
         panel.add(south, BorderLayout.SOUTH);
 
-        btnFind.addActionListener(e -> find());
-        txtReference.addActionListener(e -> find()); // Enter key
-        btnPrint.addActionListener(e -> printFound());
+        btnFind.addActionListener(e -> { if (stillActive()) find(); });
+        txtReference.addActionListener(e -> { if (stillActive()) find(); }); // Enter key
+        btnPrint.addActionListener(e -> { if (stillActive()) printFound(); });
         return panel;
     }
 
@@ -323,6 +323,11 @@ public class CashierDashboard extends JFrame {
         area.setEditable(false);
         JOptionPane.showMessageDialog(this, new JScrollPane(area), printed + " ticket(s) printed",
                 JOptionPane.PLAIN_MESSAGE);
+    }
+
+    /** Asks the database whether this cashier is still active; logs out if not (#13). */
+    private boolean stillActive() {
+        return AccountCheck.stillActive(this, cashier);
     }
 
     private void showError(SQLException ex) {

@@ -1,5 +1,6 @@
 package com.movieticketing.dao;
 
+import com.movieticketing.exception.ValidationException;
 import com.movieticketing.model.SalesReport;
 import java.sql.Connection;
 import java.sql.Date;
@@ -40,7 +41,11 @@ public class ReportDAO {
     }
 
     /** One row per movie: {title, tickets sold, revenue}, by show date (R33). Ready for a JTable. */
-    public List<String[]> salesPerMovie(LocalDate from, LocalDate to) throws SQLException {
+    public List<String[]> salesPerMovie(LocalDate from, LocalDate to) throws ValidationException, SQLException {
+        // the rule lives here, so every screen that asks for this report gets the same check (#14)
+        if (from.isAfter(to)) {
+            throw new ValidationException("From date must be on or before To date.");
+        }
         String sql = "SELECT m.title, COUNT(t.ticket_id) AS tickets, SUM(t.price) AS revenue "
                    + "FROM tickets t "
                    + "JOIN bookings b  ON b.booking_id  = t.booking_id "
