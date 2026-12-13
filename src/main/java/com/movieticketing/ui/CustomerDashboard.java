@@ -213,22 +213,34 @@ public class CustomerDashboard extends JFrame {
             Booking booking = bookingService.holdOnline(customer, show, seats, types);
             String until = booking.getHoldExpiresAt().format(DateTimeFormatter.ofPattern("HH:mm"));
 
-            // Step 2: pay
-            String last4 = JOptionPane.showInputDialog(this,
-                    String.format("Total: Rs. %.2f%nYour seats are held until %s.%n%nCard number - last 4 digits:",
-                            booking.getTotalAmount(), until),
-                    "Pay by card", JOptionPane.PLAIN_MESSAGE);
-            if (last4 == null) {
-                JOptionPane.showMessageDialog(this, "Payment cancelled. Your seats will be released at " + until + ".");
-                loadSeats();
-                return;
+            // Step 2: pay. Wrong digits? Say so and ask again - the seats stay yours.
+            while (true) {
+                String last4 = JOptionPane.showInputDialog(this,
+                        String.format("Total: Rs. %.2f%nYour seats are held until %s.%n%nCard number - last 4 digits:",
+                                booking.getTotalAmount(), until),
+                        "Pay by card", JOptionPane.PLAIN_MESSAGE);
+                if (last4 == null) {
+                    bookingService.cancelHold(booking);   // free the seats now, not in 5 minutes
+                    JOptionPane.showMessageDialog(this, "Payment cancelled. Your seats have been released.");
+                    loadSeats();
+                    return;
+                }
+                try {
+                    bookingService.payOnline(booking, last4.trim());
+                    break;   // paid
+                } catch (PaymentException ex) {
+                    if (booking.isHoldExpired()) {
+                        throw new SeatUnavailableException("Your 5-minute seat hold ran out. Please choose your seats again.");
+                    }
+                    JOptionPane.showMessageDialog(this, ex.getMessage() + " Please try again.",
+                            "Check the card digits", JOptionPane.WARNING_MESSAGE);
+                }
             }
-            bookingService.payOnline(booking, last4.trim());
             JOptionPane.showMessageDialog(this,
                     "Booked! Your reference is " + booking.getReference()
                     + "\nShow it at the counter to collect your tickets.",
                     "Booking confirmed", JOptionPane.INFORMATION_MESSAGE);
-        } catch (ValidationException | SeatUnavailableException | PaymentException ex) {
+        } catch (ValidationException | SeatUnavailableException ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(), "Cannot book", JOptionPane.WARNING_MESSAGE);
         } catch (SQLException ex) {
             showError(ex);

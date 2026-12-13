@@ -1,5 +1,6 @@
 package com.movieticketing.ui;
 
+import com.movieticketing.model.Booking;
 import com.movieticketing.model.Seat;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -12,6 +13,7 @@ import java.util.Map;
 import java.util.Set;
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JButton;
 
@@ -71,6 +73,10 @@ public class SeatMapPanel extends JPanel {
             b.addActionListener(e -> {
                 if (chosen.remove(b)) {         // clicked again: un-choose it
                     b.setBackground(baseColour.get(b));
+                } else if (chosen.size() >= Booking.MAX_SEATS) {   // one booking = 10 seats at most
+                    JOptionPane.showMessageDialog(this, "You can choose up to " + Booking.MAX_SEATS + " seats.",
+                            "Too many seats", JOptionPane.WARNING_MESSAGE);
+                    return;
                 } else {
                     chosen.add(b);
                     b.setBackground(CHOSEN);

@@ -24,11 +24,17 @@ public class SeatDAO {
         return list;
     }
 
-    /** Seats with a ticket row for this show (held OR paid) are taken. */
+    /**
+     * Seats that are taken for this show: paid (CONFIRMED), or HELD and still inside the 5 minutes.
+     * A hold that ran out does not count, even before its rows are cleared.
+     */
     public List<Integer> findTakenSeatIds(int showtimeId) throws SQLException {
         List<Integer> ids = new ArrayList<>();
         try (Connection con = DatabaseConnection.getConnection();
-             PreparedStatement ps = con.prepareStatement("SELECT seat_id FROM tickets WHERE showtime_id = ?")) {
+             PreparedStatement ps = con.prepareStatement(
+                 "SELECT t.seat_id FROM tickets t JOIN bookings b ON b.booking_id = t.booking_id "
+               + "WHERE t.showtime_id = ? "
+               + "AND (b.status = 'CONFIRMED' OR (b.status = 'HELD' AND b.hold_expires_at >= NOW()))")) {
             ps.setInt(1, showtimeId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) ids.add(rs.getInt("seat_id"));

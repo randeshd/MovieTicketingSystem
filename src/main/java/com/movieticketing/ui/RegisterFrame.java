@@ -108,6 +108,9 @@ public class RegisterFrame extends JFrame {
             if (!dob.isBefore(LocalDate.now())) {
                 throw new ValidationException("Date of birth must be in the past.");
             }
+            if (dob.isBefore(LocalDate.now().minusYears(120))) {
+                throw new ValidationException("Check your date of birth. You can't be more than 120 years old.");
+            }
             if (!password.equals(new String(txtConfirm.getPassword()))) {
                 throw new ValidationException("The two passwords don't match.");
             }

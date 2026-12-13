@@ -6,6 +6,7 @@ import com.movieticketing.exception.PaymentException;
 import com.movieticketing.exception.SeatUnavailableException;
 import com.movieticketing.exception.ValidationException;
 import com.movieticketing.model.Booking;
+import com.movieticketing.model.BookingStatus;
 import com.movieticketing.model.CardPayment;
 import com.movieticketing.model.Cashier;
 import com.movieticketing.model.Customer;
@@ -50,6 +51,12 @@ public class BookingService {
         payment.process();            // throws PaymentException if the card details are wrong
         booking.confirm(payment);
         bookingDAO.confirm(booking);  // throws SeatUnavailableException if the hold ran out
+    }
+
+    /** The customer clicked Cancel on the card box: give the seats back straight away. */
+    public void cancelHold(Booking booking) throws SQLException {
+        bookingDAO.releaseHold(booking);
+        booking.setStatus(BookingStatus.EXPIRED);
     }
 
     /** The cashier sells and is paid in one go. The payment is a CashPayment or a CardPayment. */

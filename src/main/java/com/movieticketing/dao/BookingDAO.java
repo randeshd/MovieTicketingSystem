@@ -129,6 +129,30 @@ public class BookingDAO {
         }
     }
 
+    /**
+     * The customer cancelled before paying: frees this booking's seats now, instead of
+     * waiting for the 5 minutes to run out. Only touches a booking that is still HELD.
+     */
+    public void releaseHold(Booking booking) throws SQLException {
+        try (Connection con = DatabaseConnection.getConnection()) {
+            con.setAutoCommit(false);
+            try (PreparedStatement del = con.prepareStatement(
+                     "DELETE t FROM tickets t JOIN bookings b ON b.booking_id = t.booking_id "
+                   + "WHERE b.booking_id = ? AND b.status = 'HELD'");
+                 PreparedStatement upd = con.prepareStatement(
+                     "UPDATE bookings SET status = 'EXPIRED' WHERE booking_id = ? AND status = 'HELD'")) {
+                del.setInt(1, booking.getBookingId());
+                del.executeUpdate();
+                upd.setInt(1, booking.getBookingId());
+                upd.executeUpdate();
+                con.commit();
+            } catch (SQLException e) {
+                con.rollback();
+                throw e;
+            }
+        }
+    }
+
     /** Frees the seats of every hold that ran out (query C4). Returns how many bookings expired. */
     public int releaseExpiredHolds() throws SQLException {
         try (Connection con = DatabaseConnection.getConnection()) {
