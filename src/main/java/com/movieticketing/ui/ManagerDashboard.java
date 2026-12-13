@@ -54,6 +54,9 @@ public class ManagerDashboard extends JFrame {
     private final SettingDAO settingDAO = new SettingDAO();
     private final ReportDAO reportDAO = new ReportDAO();
 
+    /** Kept as a field so the Movies tab can tell it to reload its Movie drop-down. */
+    private ShowtimesTab showtimesTab;
+
     public ManagerDashboard(Manager manager) {
         super("ABC Cinema - Manager: " + manager.getName());
         this.manager = manager;
@@ -67,7 +70,8 @@ public class ManagerDashboard extends JFrame {
 
         JTabbedPane tabs = new JTabbedPane();
         tabs.addTab("Movies", new MoviesTab());
-        tabs.addTab("Showtimes", new ShowtimesTab());
+        showtimesTab = new ShowtimesTab();
+        tabs.addTab("Showtimes", showtimesTab);
         tabs.addTab("Staff", new StaffTab());
         tabs.addTab("Settings", buildSettingsTab());
         tabs.addTab("Reports", buildReportsTab());
@@ -227,6 +231,7 @@ public class ManagerDashboard extends JFrame {
                 JOptionPane.showMessageDialog(ManagerDashboard.this, isNew ? "Movie added." : "Movie updated.");
                 load();
                 clearForm();
+                showtimesTab.loadMovies(); // the Showtimes tab must see the new or changed movie straight away
             } catch (ValidationException | SQLException ex) {
                 showError(ex);
             }
@@ -270,11 +275,18 @@ public class ManagerDashboard extends JFrame {
             load();
         }
 
-        private void loadMovies() {
+        /** Fills the Movie drop-down again from the database, keeping the movie that was picked. */
+        void loadMovies() {
+            Movie picked = (Movie) cmbMovie.getSelectedItem();
             try {
                 List<Movie> list = movieDAO.findAll();
                 list.removeIf(m -> m.getStatus() == MovieStatus.ARCHIVED);
                 cmbMovie.setModel(new DefaultComboBoxModel<>(list.toArray(new Movie[0])));
+                if (picked != null) {
+                    for (Movie m : list) {
+                        if (m.getMovieId() == picked.getMovieId()) cmbMovie.setSelectedItem(m);
+                    }
+                }
             } catch (SQLException ex) {
                 showError(ex);
             }

@@ -26,6 +26,12 @@ public class MovieDAO {
         return query("SELECT " + COLUMNS + " FROM movies m WHERE m.status = 'NOW_SHOWING' ORDER BY m.title");
     }
 
+    /** The customer's list: NOW_SHOWING movies first, then COMING_SOON ones (details only, no booking). */
+    public List<Movie> findForCustomers() throws SQLException {
+        return query("SELECT " + COLUMNS + " FROM movies m WHERE m.status IN ('NOW_SHOWING', 'COMING_SOON') "
+                   + "ORDER BY m.status = 'COMING_SOON', m.title");
+    }
+
     public void add(Movie movie, int managerId) throws ValidationException, SQLException {
         validate(movie);
         String sql = "INSERT INTO movies (title, genre, description, duration_min, is_18_plus, "

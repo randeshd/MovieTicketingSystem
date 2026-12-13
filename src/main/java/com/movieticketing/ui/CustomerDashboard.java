@@ -9,6 +9,7 @@ import com.movieticketing.exception.ValidationException;
 import com.movieticketing.model.Booking;
 import com.movieticketing.model.Customer;
 import com.movieticketing.model.Movie;
+import com.movieticketing.model.MovieStatus;
 import com.movieticketing.model.Seat;
 import com.movieticketing.model.Showtime;
 import com.movieticketing.model.TicketType;
@@ -32,7 +33,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.ListSelectionModel;
 
-/** The customer picks a movie, a show and seats, then pays by card. */
+/** The customer picks a movie, a show and seats, then pays by card. COMING_SOON movies show details only. */
 public class CustomerDashboard extends JFrame {
 
     private final Customer customer;
@@ -42,6 +43,7 @@ public class CustomerDashboard extends JFrame {
     private final JList<Movie> lstMovies = new JList<>(movieModel);
     private final JLabel lblDetails = new JLabel(" ");
     private final JComboBox<Showtime> cmbShowtimes = new JComboBox<>();
+    private final JLabel lblShowInfo = new JLabel(" ");   // "Coming soon" / "No shows scheduled yet"
     private final SeatMapPanel seatMap = new SeatMapPanel();
     private final JLabel lblSelected = new JLabel("No seats chosen");
     private final JButton btnContinue = new JButton("Continue to payment");
@@ -64,12 +66,18 @@ public class CustomerDashboard extends JFrame {
         JPanel left = new JPanel(new BorderLayout(5, 5));
         left.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createEmptyBorder(10, 10, 10, 0),
-                BorderFactory.createTitledBorder("Now showing")));
+                BorderFactory.createTitledBorder("Movies")));
+        JButton btnRefresh = Theme.button("Refresh", Theme.BLUE);
+        JPanel leftTop = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        leftTop.add(btnRefresh);
+        left.add(leftTop, BorderLayout.NORTH);
         left.add(new JScrollPane(lstMovies), BorderLayout.CENTER);
         JPanel leftBottom = new JPanel(new GridLayout(0, 1, 4, 4));
         leftBottom.add(lblDetails);
         leftBottom.add(new JLabel("Show:"));
         leftBottom.add(cmbShowtimes);
+        lblShowInfo.setForeground(Theme.RED);
+        leftBottom.add(lblShowInfo);
         left.add(leftBottom, BorderLayout.SOUTH);
         add(left, BorderLayout.WEST);
 
@@ -91,6 +99,7 @@ public class CustomerDashboard extends JFrame {
         cmbShowtimes.addActionListener(e -> loadSeats());
         seatMap.setOnChange(this::updateSelection);
         btnContinue.addActionListener(e -> book());
+        btnRefresh.addActionListener(e -> loadMovies());
         btnLogout.addActionListener(e -> { new LoginFrame().setVisible(true); dispose(); });
 
         loadMovies();
@@ -98,12 +107,35 @@ public class CustomerDashboard extends JFrame {
         setLocationRelativeTo(null);
     }
 
+    /** Reads the movie list again (at login and by Refresh), keeping the movie and show that were picked. */
     private void loadMovies() {
+        Movie pickedMovie = lstMovies.getSelectedValue();
+        Showtime pickedShow = (Showtime) cmbShowtimes.getSelectedItem();
         try {
-            movieModel.clear();
-            for (Movie m : new MovieDAO().findNowShowing()) movieModel.addElement(m);
+            movieModel.clear();   // this also clears the selection
+            for (Movie m : new MovieDAO().findForCustomers()) movieModel.addElement(m);
         } catch (SQLException ex) {
             showError(ex);
+            return;
+        }
+        if (pickedMovie == null) {
+            showNothing();
+            return;
+        }
+        for (int i = 0; i < movieModel.size(); i++) {
+            if (movieModel.get(i).getMovieId() == pickedMovie.getMovieId()) {
+                lstMovies.setSelectedIndex(i);   // fires movieChosen(), which reloads its shows
+                break;
+            }
+        }
+        if (lstMovies.getSelectedValue() == null) { showNothing(); return; }   // movie was archived
+        if (pickedShow != null) {
+            for (int i = 0; i < cmbShowtimes.getItemCount(); i++) {
+                if (cmbShowtimes.getItemAt(i).getShowtimeId() == pickedShow.getShowtimeId()) {
+                    cmbShowtimes.setSelectedIndex(i);   // fires loadSeats()
+                    break;
+                }
+            }
         }
     }
 
@@ -114,13 +146,38 @@ public class CustomerDashboard extends JFrame {
                 + m.getFormattedDuration()
                 + (m.is18Plus() ? " | <b style='color:#E11D48'>18+</b>" : "") + "<br>Full ticket: <b>Rs. "
                 + String.format("%.2f", m.getBasePrice()) + "</b></html>");
+
+        // A COMING_SOON movie: details only, nothing to book yet
+        if (m.getStatus() == MovieStatus.COMING_SOON) {
+            showNoBooking("Coming soon - not open for booking yet");
+            return;
+        }
         try {
             List<Showtime> shows = new ShowtimeDAO().findUpcomingByMovie(m.getMovieId());
             cmbShowtimes.setModel(new DefaultComboBoxModel<>(shows.toArray(new Showtime[0])));
-            if (shows.isEmpty()) seatMap.clear(); else loadSeats();
+            if (shows.isEmpty()) {
+                showNoBooking("No shows scheduled yet for this movie");
+            } else {
+                lblShowInfo.setText(" ");
+                loadSeats();
+            }
         } catch (SQLException ex) {
             showError(ex);
         }
+    }
+
+    /** Empties the show box and seat map, and says why there is nothing to book. */
+    private void showNoBooking(String reason) {
+        cmbShowtimes.setModel(new DefaultComboBoxModel<>());
+        seatMap.clear();
+        lblShowInfo.setText(reason);
+        updateSelection();
+    }
+
+    /** Nothing picked (or the picked movie is gone after Refresh). */
+    private void showNothing() {
+        lblDetails.setText(" ");
+        showNoBooking(" ");
     }
 
     private void loadSeats() {
@@ -138,6 +195,7 @@ public class CustomerDashboard extends JFrame {
     private void updateSelection() {
         List<Seat> chosen = seatMap.getSelectedSeats();
         lblSelected.setText(chosen.isEmpty() ? "No seats chosen" : "Seats: " + chosen);
+        btnContinue.setEnabled(cmbShowtimes.getSelectedItem() != null);   // nothing to pay for without a show
     }
 
     private void book() {
@@ -203,7 +261,9 @@ public class CustomerDashboard extends JFrame {
             title.setText(m.getTitle());
             title.setForeground(selected ? stripe : Theme.DEEP);
             sub.setText("<html>" + m.getGenre() + " \u2022 " + m.getFormattedDuration()
-                    + (m.is18Plus() ? " \u2022 <b style='color:#E11D48'>18+</b>" : "") + "</html>");
+                    + (m.is18Plus() ? " \u2022 <b style='color:#E11D48'>18+</b>" : "")
+                    + (m.getStatus() == MovieStatus.COMING_SOON ? " \u2022 <b style='color:#EA580C'>Coming soon</b>" : "")
+                    + "</html>");
             setBackground(selected ? Theme.mix(stripe, java.awt.Color.WHITE, 0.85f) : java.awt.Color.WHITE);
             setBorder(BorderFactory.createCompoundBorder(
                     BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.SOFT),

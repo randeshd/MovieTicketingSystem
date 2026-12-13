@@ -110,14 +110,16 @@ public class CashierDashboard extends JFrame {
         panel.add(south, BorderLayout.SOUTH);
 
         cmbShows.addActionListener(e -> loadSeats());
-        btnRefresh.addActionListener(e -> loadSeats());
+        btnRefresh.addActionListener(e -> loadShows()); // new shows AND taken seats
         rdoCash.addActionListener(e -> txtReceived.setEnabled(true));
         rdoCard.addActionListener(e -> txtReceived.setEnabled(false));
         btnSell.addActionListener(e -> sell());
         return panel;
     }
 
+    /** Reads the show list again from the database (used at login and by Refresh). */
     private void loadShows() {
+        Showtime picked = (Showtime) cmbShows.getSelectedItem();
         try {
             List<Showtime> shows = new ArrayList<>();
             for (Movie m : new MovieDAO().findNowShowing()) {
@@ -125,6 +127,12 @@ public class CashierDashboard extends JFrame {
             }
             shows.sort((a, b) -> a.getStartDateTime().compareTo(b.getStartDateTime()));
             cmbShows.setModel(new DefaultComboBoxModel<>(shows.toArray(new Showtime[0])));
+            // keep the show the cashier was on, if it is still in the list
+            if (picked != null) {
+                for (Showtime s : shows) {
+                    if (s.getShowtimeId() == picked.getShowtimeId()) cmbShows.setSelectedItem(s);
+                }
+            }
             // show the movie title in the drop-down too
             cmbShows.setRenderer(new javax.swing.DefaultListCellRenderer() {
                 @Override
