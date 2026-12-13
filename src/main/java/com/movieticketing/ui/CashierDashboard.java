@@ -166,19 +166,22 @@ public class CashierDashboard extends JFrame {
             JOptionPane.showMessageDialog(this, "Choose a show and at least one seat.");
             return;
         }
+        // check the cash is a real amount BEFORE asking Full or Half (#8)
+        double received = 0;
+        if (rdoCash.isSelected()) {
+            received = readCashReceived();
+            if (received <= 0) {
+                JOptionPane.showMessageDialog(this, "Enter the cash received, for example 2000.");
+                return; // seats stay chosen
+            }
+        }
+
         List<TicketType> types = TicketTypeDialog.ask(this, seats, show.getMovie().is18Plus());
         if (types == null) return;
 
         // POLYMORPHISM: the service only sees "a Payment". We decide which kind here.
         Payment payment;
         if (rdoCash.isSelected()) {
-            double received;
-            try {
-                received = Double.parseDouble(txtReceived.getText().trim());
-            } catch (NumberFormatException ex) {
-                JOptionPane.showMessageDialog(this, "Enter the cash received, for example 2000.");
-                return;
-            }
             payment = new CashPayment(0, received);
         } else {
             payment = new CardPayment(0, null, true); // card at the counter
@@ -193,12 +196,27 @@ public class CashierDashboard extends JFrame {
             JOptionPane.showMessageDialog(this, msg, "Sale complete", JOptionPane.INFORMATION_MESSAGE);
             printAll(bookingDAO.findByReference(booking.getReference()));
             txtReceived.setText("");
-        } catch (ValidationException | SeatUnavailableException | PaymentException ex) {
+            loadSeats(); // sold seats turn red, the choice is cleared
+        } catch (ValidationException | PaymentException ex) {
+            // e.g. "Not enough cash": nothing was saved, so keep the seats and the amount (#8)
             JOptionPane.showMessageDialog(this, ex.getMessage(), "Cannot sell", JOptionPane.WARNING_MESSAGE);
+        } catch (SeatUnavailableException ex) {
+            // someone else took a seat: reload so the cashier sees which one
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Cannot sell", JOptionPane.WARNING_MESSAGE);
+            loadSeats();
         } catch (SQLException ex) {
             showError(ex);
         }
-        loadSeats();
+    }
+
+    /** The cash box as a number, e.g. "2,000" gives 2000. Returns -1 if it isn't a number. */
+    private double readCashReceived() {
+        String text = txtReceived.getText().trim().replace(",", "");
+        try {
+            return Double.parseDouble(text);
+        } catch (NumberFormatException ex) {
+            return -1;
+        }
     }
 
     // ===================== ISSUE TAB =====================
@@ -224,20 +242,35 @@ public class CashierDashboard extends JFrame {
 
         btnFind.addActionListener(e -> find());
         txtReference.addActionListener(e -> find()); // Enter key
-        btnPrint.addActionListener(e -> {
-            if (foundBooking == null) {
-                JOptionPane.showMessageDialog(this, "Find a booking first.");
-            } else {
-                printAll(foundBooking);
-                find(); // refresh the "printed" status
-            }
-        });
+        btnPrint.addActionListener(e -> printFound());
         return panel;
+    }
+
+    /** Print button: only for the booking on screen, and only if it is paid (#6, #7). */
+    private void printFound() {
+        String ref = txtReference.getText().trim();
+        if (foundBooking == null) {
+            JOptionPane.showMessageDialog(this, "Find a booking first.");
+        } else if (!foundBooking.getReference().equalsIgnoreCase(ref)) {
+            // the box was changed after Find: never print the previous customer's tickets
+            JOptionPane.showMessageDialog(this, "The booking reference was changed. Click Find first.");
+        } else if (foundBooking.getStatus() != BookingStatus.CONFIRMED) {
+            JOptionPane.showMessageDialog(this, "This booking is not paid, so tickets cannot be printed.",
+                    "Cannot print", JOptionPane.WARNING_MESSAGE);
+        } else {
+            printAll(foundBooking);
+            find(); // refresh the "printed" status
+        }
     }
 
     private void find() {
         String ref = txtReference.getText().trim();
-        if (ref.isEmpty()) return;
+        foundBooking = null;     // forget the previous booking first (#7)
+        txtBooking.setText("");
+        if (ref.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Enter a booking reference.");
+            return;
+        }
         try {
             foundBooking = bookingDAO.findByReference(ref);
             if (foundBooking == null) {
