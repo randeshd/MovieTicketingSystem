@@ -1,6 +1,5 @@
-# Copy this file to db.properties (same folder, next to pom.xml) and fill in your own MySQL login.
-# db.properties is in .gitignore, so your password never goes to GitHub.
-url=jdbc:mysql://localhost:3306/movie_ticketing
+# change user and password to match your local mysql login
+# every save from the app is written to this database
+url=jdbc:mysql://localhost:3306/movie_ticketing?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Colombo
 user=root
 password=CHANGE_ME
-

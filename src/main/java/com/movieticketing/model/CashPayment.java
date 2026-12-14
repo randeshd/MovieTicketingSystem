@@ -1,34 +1,50 @@
 package com.movieticketing.model;
 
 import com.movieticketing.exception.PaymentException;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 
 public class CashPayment extends Payment {
 
-    private double amountReceived;
-    private double changeGiven;
+    private BigDecimal amountReceived;
+    private BigDecimal changeGiven;
 
-    public CashPayment(double amount, double amountReceived) {
+    public CashPayment(BigDecimal amount, BigDecimal amountReceived) {
         super(amount);
         this.amountReceived = amountReceived;
     }
 
     @Override
     public void process() throws PaymentException {
-        if (amountReceived < getAmount()) {
+        if (amountReceived.compareTo(getAmount()) < 0) {
             setStatus(PaymentStatus.FAILED);
             throw new PaymentException(String.format("Not enough cash. Total is Rs. %.2f", getAmount()));
         }
-        changeGiven = Math.round((amountReceived - getAmount()) * 100.0) / 100.0;
+        changeGiven = amountReceived.subtract(getAmount()).setScale(2, RoundingMode.HALF_UP);
         markSuccess();
     }
 
     @Override
-    public String getMethod() { return "CASH"; }
+    public String getMethod() {
+        return "CASH";
+    }
 
     @Override
-    public boolean isAtCounter() { return true; } // cash is always paid at the counter
+    public boolean isAtCounter() {
+        return true;
+    }
 
-    public double getAmountReceived() { return amountReceived; }
-    public double getChangeGiven() { return changeGiven; }
-    public void setChangeGiven(double changeGiven) { this.changeGiven = changeGiven; }
+    public BigDecimal getAmountReceived() {
+        return amountReceived;
+    }
+
+    public BigDecimal getChangeGiven() {
+        return changeGiven;
+    }
+
+    public void setChangeGiven(BigDecimal changeGiven) {
+        if (changeGiven != null && changeGiven.compareTo(BigDecimal.ZERO) >= 0) {
+            this.changeGiven = changeGiven;
+        }
+    }
 }

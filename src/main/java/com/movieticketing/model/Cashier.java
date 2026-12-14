@@ -1,11 +1,11 @@
 package com.movieticketing.model;
 
-import javax.swing.JFrame;
 import com.movieticketing.ui.CashierDashboard;
+import javax.swing.JFrame;
 
 public class Cashier extends User {
 
-    private int cashierId; // bookings.cashier_id and tickets.printed_by point at this
+    private int cashierId;
 
     public Cashier(int userId, String name, String email, String passwordHash, boolean active, int cashierId) {
         super(userId, name, email, passwordHash, Role.CASHIER, active);
@@ -22,6 +22,13 @@ public class Cashier extends User {
         return new CashierDashboard(this);
     }
 
-    public int getCashierId() { return cashierId; }
-    public void setCashierId(int cashierId) { this.cashierId = cashierId; }
+    public int getCashierId() {
+        return cashierId;
+    }
+
+    public void setCashierId(int cashierId) {
+        if (cashierId > 0) {
+            this.cashierId = cashierId;
+        }
+    }
 }

@@ -1,52 +1,52 @@
 package com.movieticketing.dao;
 
+import java.io.FileInputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.Properties;
 
-/**
- * The ONE place that knows how to reach MySQL. Every DAO calls getConnection().
- * The login is NOT in the code: it is read from db.properties in the project folder
- * (next to pom.xml). That file is in .gitignore, so each teammate keeps their own
- * MySQL password on their own computer and it never goes to GitHub.
- * Copy db.properties.example to db.properties to make one.
- */
-public final class DatabaseConnection {
+public class DatabaseConnection {
 
-    private static final String FILE = "db.properties";
-    private static Properties props;   // loaded once, the first time we connect
-
-    private DatabaseConnection() { }
+    private static final String CONFIG_FILE = "db.properties";
 
     public static Connection getConnection() throws SQLException {
-        Properties p = settings();
-        return DriverManager.getConnection(p.getProperty("url"), p.getProperty("user"), p.getProperty("password"));
+        try {
+            Class.forName("com.mysql.cj.jdbc.Driver");
+        } catch (ClassNotFoundException e) {
+            throw new SQLException("MySQL JDBC driver not found.");
+        }
+
+        Properties p = readSettings();
+        String url = p.getProperty("url").trim();
+        String user = p.getProperty("user").trim();
+        String pass = p.getProperty("password");
+
+        // read db.properties every time so a new database name is used straight away
+        if (!url.contains("?")) {
+            url = url + "?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Colombo";
+        }
+
+        Connection con = DriverManager.getConnection(url, user, pass);
+        con.setAutoCommit(true);
+        return con;
     }
 
-    private static synchronized Properties settings() throws SQLException {
-        if (props != null) return props;
-        Path path = Path.of(FILE).toAbsolutePath();
-        if (!Files.exists(path)) {
-            throw new SQLException("Missing " + FILE + " at " + path
-                    + ". Copy db.properties.example to db.properties and put in your MySQL user and password.");
-        }
+    private static Properties readSettings() throws SQLException {
         Properties p = new Properties();
-        try (InputStream in = Files.newInputStream(path)) {
+        // reads url, user, and password from db.properties next to pom.xml
+        try (FileInputStream in = new FileInputStream(CONFIG_FILE)) {
             p.load(in);
         } catch (IOException e) {
-            throw new SQLException("Cannot read " + path + ": " + e.getMessage());
+            throw new SQLException("Could not read db.properties. Copy db.properties.example and set your password.");
         }
-        for (String key : new String[] {"url", "user", "password"}) {
-            if (p.getProperty(key) == null) {
-                throw new SQLException(FILE + " is missing the line: " + key + "=...");
-            }
+
+        if (p.getProperty("url") == null || p.getProperty("url").trim().isEmpty()
+                || p.getProperty("user") == null || p.getProperty("user").trim().isEmpty()
+                || p.getProperty("password") == null) {
+            throw new SQLException("db.properties must contain url, user, and password.");
         }
-        props = p;
-        return props;
+        return p;
     }
 }

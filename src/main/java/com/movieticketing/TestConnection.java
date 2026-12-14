@@ -2,25 +2,27 @@ package com.movieticketing;
 
 import com.movieticketing.dao.DatabaseConnection;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 
-/**
- * Run this file on its own (right-click, Run File) to check that the database login in
- * db.properties works, before starting the real app.
- */
 public class TestConnection {
+
     public static void main(String[] args) {
+        String sql = "SELECT COUNT(*) FROM movies";
+
         try (Connection con = DatabaseConnection.getConnection();
-             Statement st = con.createStatement();
-             ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM movies")) {
-            rs.next();
-            System.out.println("CONNECTED to MySQL. Movies in the database: " + rs.getInt(1));
+             PreparedStatement pst = con.prepareStatement(sql);
+             ResultSet rs = pst.executeQuery()) {
+
+            if (rs.next()) {
+                System.out.println("Connected to MySQL. Movies in database: " + rs.getInt(1));
+            }
         } catch (SQLException e) {
-            System.out.println("CONNECTION FAILED: " + e.getMessage());
-            System.out.println("Check db.properties (url, user, password) and that MySQL is running");
-            System.out.println("and that schema.sql and sample-data.sql were run.");
+            System.err.println("Database connection failed. Check db.properties and MySQL service.");
+            System.err.println(e.getMessage());
+        } catch (Exception e) {
+            System.err.println("Unexpected error: " + e.getMessage());
         }
     }
 }

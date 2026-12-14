@@ -20,8 +20,21 @@ public class Setting {
         return Double.parseDouble(value);
     }
 
-    public String getKey() { return key; }
-    public String getValue() { return value; }
-    public void setValue(String value) { this.value = value; }
-    public LocalDateTime getUpdatedAt() { return updatedAt; }
+    public String getKey() {
+        return key;
+    }
+
+    public String getValue() {
+        return value;
+    }
+
+    public void setValue(String value) {
+        if (value != null && !value.trim().isEmpty()) {
+            this.value = value.trim();
+        }
+    }
+
+    public LocalDateTime getUpdatedAt() {
+        return updatedAt;
+    }
 }

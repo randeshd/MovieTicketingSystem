@@ -14,76 +14,72 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
 
 public class UserDAO {
 
-    /** One query: the user row plus whichever subclass row exists (LEFT JOIN). */
-    private static final String LOGIN_SQL =
-        "SELECT u.user_id, u.name, u.email, u.password_hash, u.role, u.is_active, "
-      + "       c.customer_id, c.phone, c.nic, c.date_of_birth, "
-      + "       ca.cashier_id, m.manager_id "
-      + "FROM users u "
-      + "LEFT JOIN customers c  ON c.user_id  = u.user_id "
-      + "LEFT JOIN cashiers  ca ON ca.user_id = u.user_id "
-      + "LEFT JOIN managers  m  ON m.user_id  = u.user_id "
-      + "WHERE u.email = ?";
-
-    /**
-     * Returns a Customer, Cashier or Manager (POLYMORPHISM: the caller only sees User).
-     * Same message for "no such email" and "wrong password", so nobody can guess emails.
-     */
     public User login(String email, String password) throws AuthenticationException, SQLException {
+        String sql = "SELECT u.user_id, u.name, u.email, u.password_hash, u.role, u.is_active, "
+                + "c.customer_id, c.phone, c.nic, c.date_of_birth, ca.cashier_id, m.manager_id "
+                + "FROM users u "
+                + "LEFT JOIN customers c ON c.user_id = u.user_id "
+                + "LEFT JOIN cashiers ca ON ca.user_id = u.user_id "
+                + "LEFT JOIN managers m ON m.user_id = u.user_id "
+                + "WHERE u.email = ?";
+
         try (Connection con = DatabaseConnection.getConnection();
-             PreparedStatement ps = con.prepareStatement(LOGIN_SQL)) {
-            ps.setString(1, email.trim());
-            try (ResultSet rs = ps.executeQuery()) {
+             PreparedStatement pst = con.prepareStatement(sql)) {
+
+            pst.setString(1, email.trim());
+            try (ResultSet rs = pst.executeQuery()) {
                 if (!rs.next() || !PasswordUtil.matches(password, rs.getString("password_hash"))) {
                     throw new AuthenticationException("Wrong email or password.");
                 }
                 if (!rs.getBoolean("is_active")) {
-                    throw new AuthenticationException("This account has been deactivated. Please contact the manager.");
+                    throw new AuthenticationException("This account has been deactivated. Contact the manager.");
                 }
+
                 int userId = rs.getInt("user_id");
                 String name = rs.getString("name");
                 String mail = rs.getString("email");
                 String hash = rs.getString("password_hash");
                 Role role = Role.valueOf(rs.getString("role"));
-                switch (role) {
-                    case CUSTOMER:
-                        return new Customer(userId, name, mail, hash, true, rs.getInt("customer_id"),
-                                rs.getString("phone"), rs.getString("nic"),
-                                rs.getDate("date_of_birth").toLocalDate());
-                    case CASHIER:
-                        return new Cashier(userId, name, mail, hash, true, rs.getInt("cashier_id"));
-                    default:
-                        return new Manager(userId, name, mail, hash, true, rs.getInt("manager_id"));
+
+                if (role == Role.CUSTOMER) {
+                    return new Customer(userId, name, mail, hash, true, rs.getInt("customer_id"),
+                            rs.getString("phone"), rs.getString("nic"),
+                            rs.getDate("date_of_birth").toLocalDate());
+                } else if (role == Role.CASHIER) {
+                    return new Cashier(userId, name, mail, hash, true, rs.getInt("cashier_id"));
+                } else {
+                    return new Manager(userId, name, mail, hash, true, rs.getInt("manager_id"));
                 }
             }
         }
     }
 
-    /** Two INSERTs (users, then customers) in ONE transaction: both happen or neither does. */
     public void registerCustomer(Customer customer, String password) throws ValidationException, SQLException {
         checkPassword(password);
+
         try (Connection con = DatabaseConnection.getConnection()) {
             con.setAutoCommit(false);
             try {
                 int userId = insertUser(con, customer.getName(), customer.getEmail(), password, Role.CUSTOMER);
-                try (PreparedStatement ps = con.prepareStatement(
-                        "INSERT INTO customers (user_id, nic, phone, date_of_birth) VALUES (?, ?, ?, ?)",
-                        Statement.RETURN_GENERATED_KEYS)) {
-                    ps.setInt(1, userId);
-                    ps.setString(2, customer.getNic());
-                    ps.setString(3, customer.getPhone());
-                    ps.setDate(4, Date.valueOf(customer.getDateOfBirth()));
-                    ps.executeUpdate();
-                    customer.setCustomerId(generatedId(ps));
+                String sql = "INSERT INTO customers (user_id, nic, phone, date_of_birth) VALUES (?, ?, ?, ?)";
+                try (PreparedStatement pst = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+                    pst.setInt(1, userId);
+                    pst.setString(2, customer.getNic());
+                    pst.setString(3, customer.getPhone());
+                    pst.setDate(4, Date.valueOf(customer.getDateOfBirth()));
+                    pst.executeUpdate();
+                    customer.setCustomerId(getGeneratedId(pst));
                 }
                 con.commit();
                 customer.setUserId(userId);
             } catch (SQLException e) {
                 con.rollback();
-                if (e.getErrorCode() == 1062) { // duplicate email or NIC
+                if (e.getErrorCode() == 1062) {
                     throw new ValidationException("That email or NIC is already registered.");
                 }
                 throw e;
@@ -91,24 +87,32 @@ public class UserDAO {
         }
     }
 
-    /** Manager adds a cashier or another manager. */
     public void addStaff(User user, String password) throws ValidationException, SQLException {
         if (user.getRole() == Role.CUSTOMER) {
-            throw new ValidationException("Use registerCustomer for customers.");
+            throw new ValidationException("Use customer registration for customers.");
         }
         checkPassword(password);
-        String table = user.getRole() == Role.CASHIER ? "cashiers" : "managers";
+
+        String subSql;
+        if (user.getRole() == Role.CASHIER) {
+            subSql = "INSERT INTO cashiers (user_id) VALUES (?)";
+        } else {
+            subSql = "INSERT INTO managers (user_id) VALUES (?)";
+        }
+
         try (Connection con = DatabaseConnection.getConnection()) {
             con.setAutoCommit(false);
             try {
                 int userId = insertUser(con, user.getName(), user.getEmail(), password, user.getRole());
-                try (PreparedStatement ps = con.prepareStatement(
-                        "INSERT INTO " + table + " (user_id) VALUES (?)", Statement.RETURN_GENERATED_KEYS)) {
-                    ps.setInt(1, userId);
-                    ps.executeUpdate();
-                    int subId = generatedId(ps);
-                    if (user instanceof Cashier) ((Cashier) user).setCashierId(subId);
-                    if (user instanceof Manager) ((Manager) user).setManagerId(subId);
+                try (PreparedStatement pst = con.prepareStatement(subSql, Statement.RETURN_GENERATED_KEYS)) {
+                    pst.setInt(1, userId);
+                    pst.executeUpdate();
+                    int subId = getGeneratedId(pst);
+                    if (user instanceof Cashier) {
+                        ((Cashier) user).setCashierId(subId);
+                    } else if (user instanceof Manager) {
+                        ((Manager) user).setManagerId(subId);
+                    }
                 }
                 con.commit();
                 user.setUserId(userId);
@@ -122,66 +126,142 @@ public class UserDAO {
         }
     }
 
-    /**
-     * Reads is_active again from the database (#13). Login only checks it once, so the
-     * dashboards call this before each action to notice a deactivation made later.
-     * A user row that no longer exists counts as not active.
-     */
-    public boolean isActive(int userId) throws SQLException {
-        try (Connection con = DatabaseConnection.getConnection();
-             PreparedStatement ps = con.prepareStatement("SELECT is_active FROM users WHERE user_id = ?")) {
-            ps.setInt(1, userId);
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() && rs.getBoolean("is_active");
+    public void updateProfile(User user) throws ValidationException, SQLException {
+        try (Connection con = DatabaseConnection.getConnection()) {
+            con.setAutoCommit(false);
+            try {
+                String sql = "UPDATE users SET name = ?, email = ? WHERE user_id = ?";
+                try (PreparedStatement pst = con.prepareStatement(sql)) {
+                    pst.setString(1, user.getName().trim());
+                    pst.setString(2, user.getEmail().trim());
+                    pst.setInt(3, user.getUserId());
+                    if (pst.executeUpdate() != 1) {
+                        con.rollback();
+                        throw new ValidationException("This account could not be found.");
+                    }
+                }
+
+                if (user instanceof Customer) {
+                    Customer customer = (Customer) user;
+                    String customerSql = "UPDATE customers SET phone = ?, nic = ?, date_of_birth = ? "
+                            + "WHERE customer_id = ?";
+                    try (PreparedStatement pst = con.prepareStatement(customerSql)) {
+                        pst.setString(1, customer.getPhone());
+                        pst.setString(2, customer.getNic());
+                        pst.setDate(3, Date.valueOf(customer.getDateOfBirth()));
+                        pst.setInt(4, customer.getCustomerId());
+                        if (pst.executeUpdate() != 1) {
+                            con.rollback();
+                            throw new ValidationException("This account could not be found.");
+                        }
+                    }
+                }
+                con.commit();
+            } catch (SQLException e) {
+                con.rollback();
+                if (e.getErrorCode() == 1062) {
+                    throw new ValidationException("That email or NIC is already used by another account.");
+                }
+                throw e;
             }
         }
     }
 
-    /** Deactivate instead of delete, so old sales stay in the reports (R31). */
-    public void setActive(int userId, boolean active) throws SQLException {
+    public void changePassword(int userId, String oldPassword, String newPassword)
+            throws ValidationException, AuthenticationException, SQLException {
+        checkPassword(newPassword);
+
+        String findSql = "SELECT password_hash FROM users WHERE user_id = ?";
+        String hash = null;
         try (Connection con = DatabaseConnection.getConnection();
-             PreparedStatement ps = con.prepareStatement("UPDATE users SET is_active = ? WHERE user_id = ?")) {
-            ps.setBoolean(1, active);
-            ps.setInt(2, userId);
-            ps.executeUpdate();
+             PreparedStatement pst = con.prepareStatement(findSql)) {
+
+            pst.setInt(1, userId);
+            try (ResultSet rs = pst.executeQuery()) {
+                if (rs.next()) {
+                    hash = rs.getString("password_hash");
+                }
+            }
+        }
+        if (!PasswordUtil.matches(oldPassword, hash)) {
+            throw new AuthenticationException("Your current password is wrong.");
+        }
+
+        String sql = "UPDATE users SET password_hash = ? WHERE user_id = ?";
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement pst = con.prepareStatement(sql)) {
+
+            pst.setString(1, PasswordUtil.hash(newPassword));
+            pst.setInt(2, userId);
+            pst.executeUpdate();
         }
     }
-    
-        /** For the manager's Staff tab: {userId, name, email, role, Active/Inactive}. */
-    public java.util.List<String[]> findStaff() throws SQLException {
-        java.util.List<String[]> rows = new java.util.ArrayList<>();
+
+    public boolean isActive(int userId) throws SQLException {
+        String sql = "SELECT is_active FROM users WHERE user_id = ?";
+
         try (Connection con = DatabaseConnection.getConnection();
-             PreparedStatement ps = con.prepareStatement(
-                 "SELECT user_id, name, email, role, is_active FROM users "
-               + "WHERE role IN ('CASHIER', 'MANAGER') ORDER BY role, name");
-             ResultSet rs = ps.executeQuery()) {
+             PreparedStatement pst = con.prepareStatement(sql)) {
+
+            pst.setInt(1, userId);
+            try (ResultSet rs = pst.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getBoolean("is_active");
+                }
+                return false;
+            }
+        }
+    }
+
+    public void setActive(int userId, boolean active) throws SQLException {
+        String sql = "UPDATE users SET is_active = ? WHERE user_id = ?";
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement pst = con.prepareStatement(sql)) {
+
+            pst.setBoolean(1, active);
+            pst.setInt(2, userId);
+            pst.executeUpdate();
+        }
+    }
+
+    public List<String[]> findStaff() throws SQLException {
+        List<String[]> rows = new ArrayList<>();
+        String sql = "SELECT user_id, name, email, role, is_active FROM users "
+                + "WHERE role IN ('CASHIER', 'MANAGER') ORDER BY role, name";
+
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement pst = con.prepareStatement(sql);
+             ResultSet rs = pst.executeQuery()) {
+
             while (rs.next()) {
-                rows.add(new String[] {
-                    String.valueOf(rs.getInt("user_id")), rs.getString("name"), rs.getString("email"),
-                    rs.getString("role"), rs.getBoolean("is_active") ? "Active" : "Inactive"
-                });
+                String status = rs.getBoolean("is_active") ? "Active" : "Inactive";
+                String[] row = {
+                    String.valueOf(rs.getInt("user_id")),
+                    rs.getString("name"),
+                    rs.getString("email"),
+                    rs.getString("role"),
+                    status
+                };
+                rows.add(row);
             }
         }
         return rows;
     }
-    
-    // ---- private helpers ----
 
     private int insertUser(Connection con, String name, String email, String password, Role role) throws SQLException {
-        try (PreparedStatement ps = con.prepareStatement(
-                "INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)",
-                Statement.RETURN_GENERATED_KEYS)) {
-            ps.setString(1, name);
-            ps.setString(2, email.trim());
-            ps.setString(3, PasswordUtil.hash(password));
-            ps.setString(4, role.name());
-            ps.executeUpdate();
-            return generatedId(ps);
+        String sql = "INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)";
+        try (PreparedStatement pst = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            pst.setString(1, name.trim());
+            pst.setString(2, email.trim());
+            pst.setString(3, PasswordUtil.hash(password));
+            pst.setString(4, role.name());
+            pst.executeUpdate();
+            return getGeneratedId(pst);
         }
     }
 
-    private int generatedId(PreparedStatement ps) throws SQLException {
-        try (ResultSet keys = ps.getGeneratedKeys()) {
+    private int getGeneratedId(PreparedStatement pst) throws SQLException {
+        try (ResultSet keys = pst.getGeneratedKeys()) {
             keys.next();
             return keys.getInt(1);
         }

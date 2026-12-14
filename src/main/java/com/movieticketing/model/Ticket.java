@@ -1,5 +1,6 @@
 package com.movieticketing.model;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
@@ -9,18 +10,17 @@ public class Ticket implements Printable {
     private Seat seat;
     private Showtime showtime;
     private TicketType type;
-    private double price;
+    private BigDecimal price;
     private LocalDateTime printedAt;
     private Cashier printedBy;
 
-    public Ticket(Seat seat, Showtime showtime, TicketType type, double price) {
+    public Ticket(Seat seat, Showtime showtime, TicketType type, BigDecimal price) {
         this.seat = seat;
         this.showtime = showtime;
         this.type = type;
         this.price = price;
     }
 
-    /** 18+ movie only: the cashier checks ID. (Children don't carry ID, so Half is not checked.) */
     public boolean needsIdCheck() {
         return showtime.getMovie().is18Plus();
     }
@@ -36,24 +36,59 @@ public class Ticket implements Printable {
 
     @Override
     public String print() {
-        DateTimeFormatter f = DateTimeFormatter.ofPattern("dd MMM yyyy  HH:mm");
-        return "==== ABC CINEMA ====\n"
-             + showtime.getMovie().getTitle() + "\n"
-             + showtime.getStartDateTime().format(f) + "\n"
-             + "Seat: " + seat.getLabel() + "   " + type + "\n"
-             + String.format("Rs. %.2f", price) + "\n"
-             + (needsIdCheck() ? "ID CHECK REQUIRED\n" : "")
-             + "====================";
+        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd MMM yyyy  HH:mm");
+        String text = "==== ABC CINEMA ====\n"
+                + showtime.getMovie().getTitle() + "\n"
+                + showtime.getStartDateTime().format(fmt) + "\n"
+                + "Seat: " + seat.getLabel() + "   " + type + "\n"
+                + String.format("Rs. %.2f", price) + "\n";
+
+        if (needsIdCheck()) {
+            text += "ID CHECK REQUIRED\n";
+        }
+        text += "====================";
+        return text;
     }
 
-    public int getTicketId() { return ticketId; }
-    public void setTicketId(int ticketId) { this.ticketId = ticketId; }
-    public Seat getSeat() { return seat; }
-    public Showtime getShowtime() { return showtime; }
-    public TicketType getType() { return type; }
-    public double getPrice() { return price; }
-    public LocalDateTime getPrintedAt() { return printedAt; }
-    public void setPrintedAt(LocalDateTime printedAt) { this.printedAt = printedAt; }
-    public Cashier getPrintedBy() { return printedBy; }
-    public void setPrintedBy(Cashier printedBy) { this.printedBy = printedBy; }
+    public int getTicketId() {
+        return ticketId;
+    }
+
+    public void setTicketId(int ticketId) {
+        if (ticketId > 0) {
+            this.ticketId = ticketId;
+        }
+    }
+
+    public Seat getSeat() {
+        return seat;
+    }
+
+    public Showtime getShowtime() {
+        return showtime;
+    }
+
+    public TicketType getType() {
+        return type;
+    }
+
+    public BigDecimal getPrice() {
+        return price;
+    }
+
+    public LocalDateTime getPrintedAt() {
+        return printedAt;
+    }
+
+    public void setPrintedAt(LocalDateTime printedAt) {
+        this.printedAt = printedAt;
+    }
+
+    public Cashier getPrintedBy() {
+        return printedBy;
+    }
+
+    public void setPrintedBy(Cashier printedBy) {
+        this.printedBy = printedBy;
+    }
 }

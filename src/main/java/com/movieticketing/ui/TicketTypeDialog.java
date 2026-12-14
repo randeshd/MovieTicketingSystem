@@ -11,27 +11,35 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 
-/** Asks Full or Half for each chosen seat. Returns null if cancelled. */
-public final class TicketTypeDialog {
-
-    private TicketTypeDialog() { }
+public class TicketTypeDialog {
 
     public static List<TicketType> ask(Component parent, List<Seat> seats, boolean is18Plus) {
         JPanel panel = new JPanel(new GridLayout(0, 2, 8, 6));
         List<JComboBox<TicketType>> boxes = new ArrayList<>();
-        for (Seat s : seats) {
-            JComboBox<TicketType> box = is18Plus
-                    ? new JComboBox<>(new TicketType[] { TicketType.FULL })   // no Half for 18+ (R11)
-                    : new JComboBox<>(TicketType.values());
+
+        for (int i = 0; i < seats.size(); i++) {
+            Seat s = seats.get(i);
+            JComboBox<TicketType> box;
+            if (is18Plus) {
+                box = new JComboBox<>(new TicketType[]{TicketType.FULL});
+            } else {
+                box = new JComboBox<>(TicketType.values());
+            }
             panel.add(new JLabel("Seat " + s.getLabel()));
             panel.add(box);
             boxes.add(box);
         }
         panel.add(new JLabel("Half = under 12"));
-        int ok = JOptionPane.showConfirmDialog(parent, panel, "Full or Half?", JOptionPane.OK_CANCEL_OPTION);
-        if (ok != JOptionPane.OK_OPTION) return null;
+
+        int choice = JOptionPane.showConfirmDialog(parent, panel, "Full or Half?", JOptionPane.OK_CANCEL_OPTION);
+        if (choice != JOptionPane.OK_OPTION) {
+            return null;
+        }
+
         List<TicketType> types = new ArrayList<>();
-        for (JComboBox<TicketType> b : boxes) types.add((TicketType) b.getSelectedItem());
+        for (int i = 0; i < boxes.size(); i++) {
+            types.add((TicketType) boxes.get(i).getSelectedItem());
+        }
         return types;
     }
 }

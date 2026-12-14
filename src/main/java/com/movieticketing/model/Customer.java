@@ -1,11 +1,13 @@
 package com.movieticketing.model;
 
+import com.movieticketing.ui.CustomerDashboard;
 import java.time.LocalDate;
 import java.time.Period;
 import javax.swing.JFrame;
-import com.movieticketing.ui.CustomerDashboard;
 
 public class Customer extends User {
+
+    public static final int MAX_AGE = 120;
 
     private int customerId;
     private String phone;
@@ -26,7 +28,10 @@ public class Customer extends User {
     }
 
     public boolean canBook(Movie movie) {
-        return !movie.is18Plus() || getAge() >= 18;
+        if (!movie.is18Plus()) {
+            return true;
+        }
+        return getAge() >= 18;
     }
 
     @Override
@@ -34,12 +39,48 @@ public class Customer extends User {
         return new CustomerDashboard(this);
     }
 
-    public int getCustomerId() { return customerId; }
-    public void setCustomerId(int customerId) { this.customerId = customerId; }
-    public String getPhone() { return phone; }
-    public void setPhone(String phone) { this.phone = phone; }
-    public String getNic() { return nic; }
-    public void setNic(String nic) { this.nic = nic; }
-    public LocalDate getDateOfBirth() { return dateOfBirth; }
-    public void setDateOfBirth(LocalDate dateOfBirth) { this.dateOfBirth = dateOfBirth; }
+    public int getCustomerId() {
+        return customerId;
+    }
+
+    public void setCustomerId(int customerId) {
+        if (customerId > 0) {
+            this.customerId = customerId;
+        }
+    }
+
+    public String getPhone() {
+        return phone;
+    }
+
+    public void setPhone(String phone) {
+        if (phone != null && !phone.trim().isEmpty()) {
+            this.phone = phone.trim();
+        }
+    }
+
+    public String getNic() {
+        return nic;
+    }
+
+    public void setNic(String nic) {
+        if (nic != null && !nic.trim().isEmpty()) {
+            this.nic = nic.trim().toUpperCase();
+        }
+    }
+
+    public LocalDate getDateOfBirth() {
+        return dateOfBirth;
+    }
+
+    public void setDateOfBirth(LocalDate dateOfBirth) {
+        if (dateOfBirth == null) {
+            return;
+        }
+        LocalDate today = LocalDate.now();
+        int age = Period.between(dateOfBirth, today).getYears();
+        if (dateOfBirth.isBefore(today) && age <= MAX_AGE) {
+            this.dateOfBirth = dateOfBirth;
+        }
+    }
 }

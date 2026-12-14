@@ -12,15 +12,24 @@ public class Seat {
         this.seatNumber = seatNumber;
     }
 
-    /** 'C' + 5 -> "C5" */
     public String getLabel() {
         return "" + rowLetter + seatNumber;
     }
 
     @Override
-    public String toString() { return getLabel(); }
+    public String toString() {
+        return getLabel();
+    }
 
-    public int getSeatId() { return seatId; }
-    public char getRowLetter() { return rowLetter; }
-    public int getSeatNumber() { return seatNumber; }
+    public int getSeatId() {
+        return seatId;
+    }
+
+    public char getRowLetter() {
+        return rowLetter;
+    }
+
+    public int getSeatNumber() {
+        return seatNumber;
+    }
 }

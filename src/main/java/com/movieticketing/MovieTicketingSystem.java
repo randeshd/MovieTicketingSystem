@@ -1,15 +1,26 @@
 package com.movieticketing;
 
 import com.movieticketing.ui.LoginFrame;
+import com.movieticketing.ui.Theme;
+import java.awt.EventQueue;
 import javax.swing.UIManager;
 
 public class MovieTicketingSystem {
+
     public static void main(String[] args) {
         try {
-            // Same look on Mac and Windows, and it lets us colour the seat buttons.
             UIManager.setLookAndFeel(UIManager.getCrossPlatformLookAndFeelClassName());
-        } catch (Exception ignored) { }
-        com.movieticketing.ui.Theme.install();   // colours, rounded buttons, coloured tabs and tables
-        java.awt.EventQueue.invokeLater(() -> new LoginFrame().setVisible(true));
+        } catch (Exception e) {
+            System.err.println("Could not set look and feel: " + e.getMessage());
+        }
+
+        Theme.install();
+
+        EventQueue.invokeLater(new Runnable() {
+            @Override
+            public void run() {
+                new LoginFrame().setVisible(true);
+            }
+        });
     }
 }
